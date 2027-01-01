@@ -1,0 +1,28 @@
+# Opens or updates the release pull request, a draft, on every push to main that carries a
+# releasable commit, and tags the release once that pull request is merged.
+#
+# RELEASE_PLEASE_TOKEN is a personal access or app token: a pull request or a tag written with
+# GITHUB_TOKEN starts no workflow, so the release would get neither CI nor a publish. Without
+# the token the job does nothing.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+    steps:
+      - if: env.TOKEN != ''
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ env.TOKEN }}

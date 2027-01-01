@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # The tools of both halves are what a release carries, so their moves are `fix` commits, which release.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: fix
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: fix
+  # The workflows' own actions reach no consumer, so their moves release nothing.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore

@@ -1,0 +1,94 @@
+# Publishes the package when a release is tagged, then opens the update in every consumer. A
+# manual run opens the updates alone, for the latest release.
+#
+# Settings, each job doing nothing without its own:
+#   NPM_TOKEN           secret: publishes the package.
+#   TAI42_LINT_PR_TOKEN secret: contents, pull requests and workflows write on every consumer. It
+#                       is not GITHUB_TOKEN, whose pull requests start no CI.
+#   LINT_CONSUMERS      variable: the consumers, one repository name per line, under this owner.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.read.outputs.publish }}
+      consumers: ${{ steps.read.outputs.consumers }}
+      tag: ${{ steps.read.outputs.tag }}
+    steps:
+      - id: read
+        env:
+          PUBLISH: ${{ github.event_name == 'push' && secrets.NPM_TOKEN != '' }}
+          CONSUMERS: ${{ secrets.TAI42_LINT_PR_TOKEN != '' && vars.LINT_CONSUMERS || '' }}
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            tag=$GITHUB_REF_NAME
+          else
+            tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          {
+            echo "publish=$PUBLISH"
+            echo "consumers=$(jq --raw-input --null-input --compact-output '[inputs | select(test("\\S"))]' <<< "$CONSUMERS")"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: settings
+    if: needs.settings.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # the package's provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --provenance
+
+  update:
+    name: update ${{ matrix.consumer }}
+    needs: [settings, publish]
+    if: >-
+      !cancelled() && needs.settings.outputs.consumers != '[]' &&
+      (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        consumer: ${{ fromJSON(needs.settings.outputs.consumers) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.settings.outputs.tag }}
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Open the update
+        env:
+          CONSUMER: ${{ matrix.consumer }}
+          GH_TOKEN: ${{ secrets.TAI42_LINT_PR_TOKEN }}
+        run: |
+          gh auth setup-git
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 scripts/update_consumer.py "$CONSUMER"

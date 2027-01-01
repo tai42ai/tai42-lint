@@ -1,0 +1,37 @@
+# Arms auto-merge on the release pull request once a person marks it ready for review; branch
+# protection's required checks then hold the merge until CI is green.
+#
+# RELEASE_PLEASE_TOKEN both arms and authors the merge: a merge by GITHUB_TOKEN starts no
+# workflow, so the release would never be tagged. Without the token the job does nothing. With
+# "Allow auto-merge" off in the repository's settings the step says so and the pull request waits.
+name: release-automerge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  automerge:
+    runs-on: ubuntu-latest
+    if: >-
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+    steps:
+      - name: Arm auto-merge
+        if: env.GH_TOKEN != ''
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if out=$(gh pr merge --auto --squash "$PR_URL" 2>&1); then
+            echo "Auto-merge armed on $PR_URL"
+          elif grep -qi 'auto[- ]merge is not allowed' <<< "$out"; then
+            echo "::warning::Auto-merge is off in this repository's settings; merge $PR_URL by hand."
+          else
+            echo "$out"
+            exit 1
+          fi

@@ -1,0 +1,29 @@
+name: lint
+description: >-
+  Check that a repository's copy of the shared lints is the latest release's, then
+  run the lints of one Python project, one TypeScript install root or the whole
+  repository, in the environment the calling job installed.
+
+inputs:
+  run:
+    description: What to lint, `python`, `typescript` or `repo`.
+    required: true
+  directory:
+    description: The Python project, the install root or the repository's root.
+    default: '.'
+  check:
+    description: Compare the copy, the pins and the release before the lints, `true` or `false`.
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RUN: ${{ inputs.run }}
+        DIRECTORY: ${{ inputs.directory }}
+        CHECK: ${{ inputs.check }}
+        ACTION_PATH: ${{ github.action_path }}
+        ACTION_REPOSITORY: ${{ github.action_repository }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: python3 "$ACTION_PATH/../../../scripts/lint.py" --run "$RUN" --directory "$DIRECTORY" --check "$CHECK"

@@ -1,0 +1,8 @@
+{
+  "ignoreDependencies": [
+    // The action runs it by npx, at the version pinned here.
+    "jscpd",
+    // The import plugins load it by name, from the set's settings.
+    "eslint-import-resolver-typescript",
+  ],
+}

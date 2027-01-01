@@ -1,0 +1,51 @@
+{
+  "name": "@tai42/lint",
+  "version": "0.0.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "One set of lints for many repositories: an ESLint set, a Prettier shape and a TypeScript strictness, released with the Python half and the GitHub action that runs both.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tai42ai/tai42-lint.git"
+  },
+  "packageManager": "pnpm@11.9.0",
+  "files": [
+    "eslint.js",
+    "eslint.d.ts",
+    "prettier.js",
+    "prettier.d.ts",
+    "tsconfig.base.json"
+  ],
+  "exports": {
+    "./eslint": "./eslint.js",
+    "./prettier": "./prettier.js",
+    "./tsconfig": "./tsconfig.base.json"
+  },
+  "prettier": "./prettier.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "format:check": "prettier --check .",
+    "knip": "knip",
+    "knip:production": "knip --production"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-import-resolver-typescript": "4.4.6",
+    "eslint-plugin-boundaries": "7.4.5",
+    "eslint-plugin-import-x": "4.20.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-simple-import-sort": "14.0.0",
+    "globals": "17.15.1",
+    "jscpd": "5.4.4",
+    "knip": "6.59.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
+}
