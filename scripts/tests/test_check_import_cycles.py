@@ -65,6 +65,68 @@ FOUND = {
         },
         ["a.py", "b.py"],
     ),
+    "a circle closing only through another package's start file": (
+        {
+            "src/p/__init__.py": "from .m import x\n",
+            "src/p/m.py": "from q.n import y\nx = y\n",
+            "src/p/k.py": "z = 1\n",
+            "src/q/__init__.py": "from .n import y\n",
+            "src/q/n.py": "from p.k import z\ny = z\n",
+        },
+        [
+            "src/p/__init__.py (run on the way into its package)",
+            "src/p/m.py",
+            "src/q/__init__.py (run on the way into its package)",
+            "src/q/n.py",
+        ],
+    ),
+    "an import inside a function through a start file": (
+        {
+            "a.py": "def f():\n    from p.m import x\n",
+            "src/p/__init__.py": "import a\n",
+            "src/p/m.py": "x = 1\n",
+        },
+        ["a.py", "src/p/__init__.py (run on the way into its package)"],
+    ),
+    "a folder with no start file on the way adds nothing": (
+        {
+            "src/p/__init__.py": "from .plain.a import x\n",
+            "src/p/plain/a.py": "from q.n import y\nx = y\n",
+            "src/p/plain/b.py": "z = 1\n",
+            "src/q/__init__.py": "from .n import y\n",
+            "src/q/n.py": "from p.plain.b import z\ny = z\n",
+        },
+        [
+            "src/p/__init__.py (run on the way into its package)",
+            "src/p/plain/a.py",
+            "src/q/__init__.py (run on the way into its package)",
+            "src/q/n.py",
+        ],
+    ),
+    "a module git does not track, through its package's start file": (
+        {"src/p/__init__.py": "from q import y\n", "src/q.py": "from p._version import version\ny = version\n"},
+        ["src/p/__init__.py (run on the way into its package)", "src/q.py"],
+    ),
+    "a module git does not track, named from a sibling package": (
+        {
+            "src/p/__init__.py": "",
+            "src/p/a/__init__.py": "from ..q import y\n",
+            "src/p/q.py": "from .a._version import version\ny = version\n",
+        },
+        ["src/p/a/__init__.py (run on the way into its package)", "src/p/q.py"],
+    ),
+    "a folder with no start file named itself": (
+        {"src/p/__init__.py": "from q import y\n", "src/p/plain/b.py": "", "src/q.py": "import p.plain\ny = 1\n"},
+        ["src/p/__init__.py (run on the way into its package)", "src/q.py"],
+    ),
+    "a folder with no start file named from another": (
+        {
+            "src/p/__init__.py": "from q import y\n",
+            "src/p/plain/sub/b.py": "",
+            "src/q.py": "from p.plain import sub\ny = 1\n",
+        },
+        ["src/p/__init__.py (run on the way into its package)", "src/q.py"],
+    ),
 }
 
 
@@ -85,6 +147,20 @@ NOT_FOUND = {
         "src/p/plain/json.py": "from p.plain import other\n",
         "src/p/plain/other.py": "import json\n",
     },
+    "a library whose name a package inside another bears": {
+        "src/app.py": "import redis.asyncio\nfrom redis.asyncio import client\n",
+        "tests/__init__.py": "",
+        "tests/redis/__init__.py": "import app\n",
+    },
+    "a library whose name a folder with no start file bears": {
+        "src/app.py": "import docs.api\n",
+        "docs/conf.py": "import app\n",
+    },
+    "a package of a library whose name a module bears": {
+        "src/app.py": "import yaml.nodes.scalar\n",
+        "scripts/yaml.py": "",
+        "scripts/nodes/__init__.py": "import app\n",
+    },
     "a module loaded by its name under TYPE_CHECKING": {
         "a.py": "import importlib\nimport typing\nif typing.TYPE_CHECKING:\n    importlib.import_module('b')\n",
         "b.py": "import a\n",
@@ -100,6 +176,18 @@ NOT_FOUND = {
         "one/main.py": "import util\n",
         "two/util.py": "import main\n",
         "two/main.py": "",
+    },
+    "a sibling import runs no start file of its own path": {
+        "src/p/__init__.py": "from .q.a import x\n",
+        "src/p/q/__init__.py": "",
+        "src/p/q/a.py": "from p.q.b import y\nx = y\n",
+        "src/p/q/b.py": "y = 1\n",
+    },
+    "a start file that re-exports only what stays beneath": {
+        "src/p/__init__.py": "from .m import x\n",
+        "src/p/m.py": "from q.n import y\nx = y\n",
+        "src/q/__init__.py": "from .n import y\n",
+        "src/q/n.py": "y = 1\n",
     },
 }
 

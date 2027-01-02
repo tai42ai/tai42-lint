@@ -79,6 +79,34 @@ there.
    lock file, and `typecheck` and `lint` in every package of the workspace. The action runs the scripts beside
    the lock file alone, so `typecheck` and `lint` there must reach every package.
 
+## Break a circle of Python imports
+
+`check_import_cycles.py` refuses files that reach one another through their imports. Beside the file an import names, it
+counts the start files (`__init__.py`) Python runs on the way: `from events.store import Store` runs
+`events/__init__.py` before `events/store.py`, unless the importing file lies in `events` itself. The start files count
+also where the name itself is no tracked file, as a module a build makes or a folder with no start file. A file of the
+circle that none of the others imports by name is printed as such:
+
+```
+4 files reach one another:
+  src/p/__init__.py (run on the way into its package)
+  src/p/m.py
+  src/q/__init__.py (run on the way into its package)
+  src/q/n.py
+```
+
+Here `p/__init__.py` imports `p/m.py`, which imports `q/n.py`, which imports another module of `p`, and that runs
+`p/__init__.py`. Such a circle counts because whether it loads hangs on which file is imported first: `import p` works,
+and `import q.n` fails with `ImportError: cannot import name 'y' from partially initialized module 'q.n'`.
+
+Break it in one of these ways:
+
+- Take the import that comes back out of the start file, and import that name from the module that defines it. A
+  package whose modules are all imported by their paths needs no import in its start file.
+- Move the definition that is imported back into the package it belongs to, so that the imports run one way.
+
+Moving an import into a function does not break a circle: it counts there too.
+
 ## Allow a single line
 
 Every lint stays on everywhere but for what the shared configurations exempt. Where the code is right and no clean
