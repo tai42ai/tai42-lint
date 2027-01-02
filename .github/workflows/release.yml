@@ -60,6 +60,24 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --access public --provenance
+      # npm takes a version in first, then lists it, and serves its file last; an update needs the
+      # listing for its lock and the file for its checks.
+      - name: Wait until npm serves the version
+        run: |
+          name=$(jq --raw-output .name package.json)
+          version=$(jq --raw-output .version package.json)
+          for _ in {1..120}; do
+            file=$(
+              curl --silent --show-error --fail --max-time 20 \
+                --header 'Accept: application/vnd.npm.install-v1+json' "https://registry.npmjs.org/$name" |
+                jq --exit-status --raw-output --arg version "$version" '.versions[$version].dist.tarball'
+            ) &&
+              curl --silent --show-error --fail --max-time 20 --output /dev/null "$file" &&
+              exit 0
+            sleep 15
+          done
+          echo "::error::npm does not serve $name $version 30 minutes after it was published"
+          exit 1
 
   update:
     name: update ${{ matrix.consumer }}
